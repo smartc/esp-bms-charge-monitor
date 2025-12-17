@@ -1,0 +1,100 @@
+# Arduino Build Artifacts
+build/
+*.hex
+*.bin
+*.elf
+*.eep
+*.lss
+*.map
+*.sym
+*.d
+*.o
+*.lst
+*.ino.cpp
+
+# Arduino IDE
+.arduino/
+.arduinoIDE/
+arduino-ide-preferences.json
+.project
+.cproject
+.settings/
+
+# Arduino 2.x IDE
+.theia/
+.arduinoProBetaSupport
+
+# PlatformIO (in case you switch)
+.pio/
+.pioenvs/
+.piolibdeps/
+lib/readme.txt
+
+# ESP32 Specific
+*.flash
+*.ota
+.esptool_py.flash_project_args
+
+# VSCode
+.vscode/
+*.code-workspace
+
+# JetBrains IDEs
+.idea/
+*.iml
+
+# Credentials and Secrets (best practice)
+secrets.h
+credentials.h
+*_secrets.h
+*.key
+*.pem
+*.crt
+
+# Project-specific credentials (use config_mqtt_template.h as starting point)
+config_mqtt.h
+
+# Environment and Configuration (optional - uncomment if needed)
+# .env
+# config_local.h
+
+# OS Generated Files
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Linux
+*~
+.directory
+.Trash-*
+
+# Temporary Files
+*.tmp
+*.bak
+*.backup
+*.log
+
+# Python (if using automation scripts)
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.env
+
+# Node (if using web tools)
+node_modules/
+npm-debug.log*
+
+# Claude Code
+.claude/
+
+# Documentation builds
+docs/_build/

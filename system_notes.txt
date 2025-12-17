@@ -1,0 +1,36 @@
+###
+# BMS-01:
+
+#Panel:
+R0 	= 220  kOhm  (on lead wire from panel)
+R1	= 470  kOhm
+R2 	= 47   kOhm
+Vmax 	= 51.7 V
+
+#Battery Bank:
+R3 	= 470  kOhm
+R4 	= 47   kOhm
+Vmax 	= 36.3 V
+
+#Shunt
+I	= 20   A
+dV	= 75   mV
+
+
+###
+# BMS-02:
+
+#Panel:
+R0 	= 0    kOhm (no lead resistor)
+R1	= 470  kOhm
+R2 	= 47   kOhm
+Vmax	= 36.3 V
+
+#Battery Bank:
+R1	= 470  kOhm
+R2 	= 47   kOhm
+Vmax	= 36.3 V
+
+#Shunt
+I	= 100  A
+dV	= 75   mV
