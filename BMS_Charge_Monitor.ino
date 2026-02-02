@@ -239,6 +239,14 @@ void loop() {
     energyAccum.ampHours += solarAmps * timeElapsedHours;
     energyAccum.lastUpdateMillis = currentMillis;
 
+    // Cap ampHours at battery capacity (prevent exceeding 100% SoC)
+    if (energyAccum.ampHours > hwConfig.battery_capacity) {
+      energyAccum.ampHours = hwConfig.battery_capacity;
+    }
+    if (energyAccum.ampHours < 0.0) {
+      energyAccum.ampHours = 0.0;
+    }
+
     // SoC auto-reset: Full charge detection (100%)
     // Condition: voltage > threshold AND current < threshold
     if (v1 > hwConfig.soc_full_voltage && solarAmps < hwConfig.soc_full_current) {

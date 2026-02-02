@@ -34,6 +34,9 @@ struct HardwareConfig {
   float soc_empty_voltage;   // Voltage threshold (V) - below this = empty
   uint16_t soc_empty_delay;  // Hold time (seconds) before reset to 0%
 
+  // Battery cell count for voltage-based SoC estimation
+  uint8_t battery_cells;     // Number of cells in series (e.g. 4 for 12V LFP)
+
   // Configuration validity flag
   bool is_configured;
 };
@@ -75,6 +78,9 @@ void setDefaultConfig() {
   hwConfig.soc_empty_voltage = 11.0;  // Volts
   hwConfig.soc_empty_delay = 300;     // 5 minutes in seconds
 
+  // Battery cell count default (4S for 12V LFP)
+  hwConfig.battery_cells = 4;
+
   hwConfig.is_configured = false;
 }
 
@@ -110,6 +116,8 @@ bool loadConfig() {
 
   hwConfig.soc_empty_voltage = preferences.getFloat("soc_empty_v", 11.0);
   hwConfig.soc_empty_delay = preferences.getUShort("soc_empty_t", 300);
+
+  hwConfig.battery_cells = preferences.getUChar("batt_cells", 4);
 
   preferences.end();
 
@@ -148,6 +156,8 @@ bool saveConfig() {
 
   preferences.putFloat("soc_empty_v", hwConfig.soc_empty_voltage);
   preferences.putUShort("soc_empty_t", hwConfig.soc_empty_delay);
+
+  preferences.putUChar("batt_cells", hwConfig.battery_cells);
 
   preferences.end();
 
@@ -213,6 +223,65 @@ void resetEnergyAccum() {
   energyAccum.lastUpdateMillis = millis();
   saveEnergyAccum();
   Debug::println("Energy accumulator reset to full capacity");
+}
+
+// LFP per-cell voltage to SoC lookup table (voltage descending)
+// Based on typical LiFePO4 discharge curve at rest
+struct VoltSocPoint {
+  float voltage;  // Per-cell voltage
+  float soc;      // State of charge (0-100)
+};
+
+const VoltSocPoint lfpSocTable[] = {
+  {3.65, 100.0},
+  {3.40,  99.0},
+  {3.35,  90.0},
+  {3.33,  80.0},
+  {3.30,  70.0},
+  {3.28,  60.0},
+  {3.25,  50.0},
+  {3.22,  40.0},
+  {3.20,  30.0},
+  {3.15,  20.0},
+  {3.10,  14.0},
+  {3.00,   9.0},
+  {2.80,   5.0},
+  {2.50,   0.0}
+};
+const int lfpSocTableSize = sizeof(lfpSocTable) / sizeof(lfpSocTable[0]);
+
+// Estimate SoC from battery voltage using LFP lookup table
+// Returns SoC as percentage (0-100)
+float estimateSocFromVoltage(float batteryVoltage) {
+  if (hwConfig.battery_cells == 0) return -1.0;
+
+  float cellVoltage = batteryVoltage / hwConfig.battery_cells;
+
+  // Above table max
+  if (cellVoltage >= lfpSocTable[0].voltage) return 100.0;
+  // Below table min
+  if (cellVoltage <= lfpSocTable[lfpSocTableSize - 1].voltage) return 0.0;
+
+  // Linear interpolation between table points
+  for (int i = 0; i < lfpSocTableSize - 1; i++) {
+    if (cellVoltage <= lfpSocTable[i].voltage && cellVoltage >= lfpSocTable[i + 1].voltage) {
+      float vRange = lfpSocTable[i].voltage - lfpSocTable[i + 1].voltage;
+      float sRange = lfpSocTable[i].soc - lfpSocTable[i + 1].soc;
+      float ratio = (cellVoltage - lfpSocTable[i + 1].voltage) / vRange;
+      return lfpSocTable[i + 1].soc + (ratio * sRange);
+    }
+  }
+  return 0.0;
+}
+
+// Set SoC to a specific percentage (0-100)
+void setSocPercent(float percent) {
+  if (percent < 0.0) percent = 0.0;
+  if (percent > 100.0) percent = 100.0;
+  energyAccum.ampHours = hwConfig.battery_capacity * (percent / 100.0);
+  energyAccum.wattHours = 0.0;
+  saveEnergyAccum();
+  Debug::println("SoC manually set to " + String(percent, 1) + "%");
 }
 
 #endif
