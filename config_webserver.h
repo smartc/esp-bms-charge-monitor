@@ -258,7 +258,7 @@ void handleSaveWifi() {
       delay(500);
       Debug::print(".");
     }
-    Debug::println();
+    Debug::println("");
 
     if (WiFi.status() == WL_CONNECTED) {
       Debug::println("Connected to new WiFi: " + newSSID);
