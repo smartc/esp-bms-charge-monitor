@@ -98,3 +98,6 @@ npm-debug.log*
 
 # Documentation builds
 docs/_build/
+
+# Local flash backups (contain WiFi credentials from device NVS)
+backups/
