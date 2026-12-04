@@ -1,7 +1,7 @@
 // Debug namespace
 #define DEBUG 1
 
-#define BME 1
+//#define BME 1   // BMS-BANK-02 has no BME280
 
 #include "Debug.h"
 #include "config_storage.h"
@@ -18,8 +18,8 @@
 #include <esp_task_wdt.h>
 esp_task_wdt_config_t wdtConfig = {
     .timeout_ms = 120 * 1000,  // Convert seconds to milliseconds
-    .idle_core_mask = 0b10,       // Apply to core 1 only (change if needed)
-    .trigger_panic = false     // Set to true to trigger a panic reset
+    .idle_core_mask = 0b01,    // Also watch core 0's idle task (the core's default)
+    .trigger_panic = true      // Reset the device on timeout
 };
 
 
@@ -48,6 +48,9 @@ double currentV1 = 0.0;  // Battery voltage
 double currentPower = 0.0;
 double currentTemp = 0.0;
 double currentPressure = 0.0;
+
+// The ADS1115 library waits forever for a chip that isn't there, so reads are skipped without one
+bool adsFound = false;
 
 // SoC auto-reset state tracking
 unsigned long socFullConditionStart = 0;   // When full charge condition started (0 = not met)
@@ -89,23 +92,27 @@ void setup() {
 
   // ElegantOTA callbacks for watchdog management
   ElegantOTA.onStart([]() {
-    esp_task_wdt_deinit(); // Disable watchdog during OTA update
     Debug::println("ElegantOTA: Starting firmware update...");
     delay(100);  // Give system time to clean up
   });
 
+  // The upload blocks the main loop, so feed the watchdog as data arrives
+  ElegantOTA.onProgress([](size_t current, size_t final) {
+    esp_task_wdt_reset();
+  });
+
   ElegantOTA.onEnd([](bool success) {
     if (success) {
+      saveEnergyAccum();  // ElegantOTA reboots shortly after this
       Debug::println("ElegantOTA: Update successful! Rebooting...");
     } else {
       Debug::println("ElegantOTA: Update failed!");
-      // Reinitialize watchdog if update fails
-      esp_task_wdt_add(NULL);
     }
   });
 
   Wire.begin(SDA_PIN, SCL_PIN);
-  if (!ads.begin()) {
+  adsFound = ads.begin();
+  if (!adsFound) {
     Debug::println("Unable to connect to ADS device");
   } else {
     Debug::println("Connected to ADS1115");
@@ -126,8 +133,6 @@ void setup() {
   Debug::println("ArduinoOTA configured - Host: " + String(NODENAME) + ", Port: " + String(OTA_PORT));
 
   ArduinoOTA.onStart([]() {
-    esp_task_wdt_deinit(); // Deinitialize the watchdog when OTA starts
-
     String type;
     if (ArduinoOTA.getCommand() == U_FLASH) {
       type = "sketch";
@@ -139,12 +144,10 @@ void setup() {
 
   ArduinoOTA.onEnd([]() {
     Debug::println("\nEnd");
-
-    // esp_task_wdt_init(&wdtConfig);  // Reinitialize the watchdog when OTA ends
-    // esp_task_wdt_add(NULL);
     esp_task_wdt_reset();
   });
   ArduinoOTA.onProgress([](unsigned int progress, unsigned int total) {
+    esp_task_wdt_reset();
     Debug::print("Progress: ");
     Debug::print(String(progress / (total / 100)));
     Debug::println("%");
@@ -168,13 +171,14 @@ void setup() {
 
   ArduinoOTA.begin();
 
+  // Start a watchdog to reboot the system if it hangs for some reason
+  // The Arduino core has already started it with a 5 second timeout, so reconfigure rather than init
+  esp_task_wdt_reconfigure(&wdtConfig);
+  esp_task_wdt_add(NULL);                         // Add watchdog to the current task (loop task)
+
   // Connect to MQTT and setup Home Assistant autodiscovery
   MQTT_connect();
   setupHomeAssistantDiscovery();
-
-  // Start a watchdog to reboot the system if it hangs for some reason
-  //esp_task_wdt_init(&wdtConfig);                  // Initialize the watchdog timer
-  esp_task_wdt_add(NULL);                         // Add watchdog to the current task (loop task)
 
   lastSend = millis() - SEND_INTERVAL;
   lastRead = millis() - AVG_INTERVAL;
@@ -187,7 +191,9 @@ void loop() {
   // Check whether wifi has disconnected, re-attempt connection if not connected:
   if (WiFi.status() != WL_CONNECTED) {
     Debug::println("Lost WiFi connection. Trying to reconnect...");
+    esp_task_wdt_delete(NULL);  // The configuration portal can legitimately block for a long time
     connectWiFi();
+    esp_task_wdt_add(NULL);
   }
 
   // Handle web server requests (also handles ElegantOTA):
@@ -211,7 +217,7 @@ void loop() {
       lastHeartbeat = millis();
   }
 
-  if ( millis() - lastRead >= AVG_INTERVAL) {
+  if ( adsFound && millis() - lastRead >= AVG_INTERVAL) {
     ampsTotal += shuntCurrent();
     v0Total += inputVolts(3);
     v1Total += inputVolts(2);
@@ -220,7 +226,7 @@ void loop() {
     Debug::println("Reading values...");
   }
 
-  if ( millis() - lastSend  >= SEND_INTERVAL ) {
+  if ( adsFound && millis() - lastSend  >= SEND_INTERVAL ) {
     double solarAmps = roundVal(ampsTotal/( (double)avgCount ));
     double v0 = roundVal(v0Total / (double)avgCount );
     double v1 = roundVal(v1Total / (double)avgCount );

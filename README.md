@@ -132,7 +132,8 @@ After first boot, access the web interface at `http://<device-ip>/config` to con
 |-----|-------------|
 | `http://<ip>/` | Live status dashboard |
 | `http://<ip>/config` | Hardware configuration |
-| `http://<ip>/update` | Firmware update page |
+| `http://<ip>/wifi` | WiFi network status, scan, and credentials |
+| `http://<ip>/firmware` | Firmware update page |
 
 ### MQTT Data Format
 
@@ -171,7 +172,7 @@ Sensors are automatically discovered via MQTT. Entities created:
 ### OTA Updates
 
 **Web-based (recommended):**
-1. Navigate to `http://<device-ip>/update`
+1. Navigate to `http://<device-ip>/firmware`
 2. Select compiled `.bin` file
 3. Upload and wait for reboot
 

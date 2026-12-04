@@ -97,7 +97,7 @@ Each module is self-contained with its own hardware setup and utilities:
 ### Uploading Firmware
 - **Initial upload**: Via USB serial connection
 - **OTA Updates** - Two methods available:
-  - **Web-based OTA** (recommended): Navigate to `http://<device-ip>/update` in a web browser
+  - **Web-based OTA** (recommended): Navigate to `http://<device-ip>/firmware` in a web browser
     - User-friendly interface with drag-and-drop or file selection
     - Shows upload progress and status
     - No additional software required - works from any device with a web browser
@@ -136,13 +136,16 @@ Each module is self-contained with its own hardware setup and utilities:
 
 ### Watchdog Management
 - Watchdog initialized in setup() and reset every loop cycle
-- OTA callbacks disable watchdog during updates to prevent spurious reboots
+- Timeout set with `esp_task_wdt_reconfigure()` because the Arduino core starts the watchdog first (5 seconds)
+- OTA progress callbacks feed the watchdog while an upload blocks the loop
+- The loop task is unsubscribed while WiFiManager reconnects, since its portal can block indefinitely
 - 120-second timeout provides safety net for network operations
 
 ### I2C Bus Configuration
 - SDA: GPIO21, SCL: GPIO22 (ESP32 default pins)
 - All I2C devices share the same bus (ADS1115, BME280, MPU6050)
 - Bus initialized with `Wire.begin(SDA_PIN, SCL_PIN)` before device setup
+- If the ADS1115 isn't detected at boot, sensor reads and publishing are skipped and the status page shows a warning; the library's conversion wait would otherwise hang the loop
 
 ### MQTT Payload Structure
 Published data includes both processed and raw values for diagnostics:
@@ -154,16 +157,22 @@ Published data includes both processed and raw values for diagnostics:
 - Displays current configuration values at top of page
 - Form-based interface for updating all hardware parameters
 - Changes saved to NVS (Non-Volatile Storage) and take effect immediately
+- "Restart Device" button (POST `/restart`) saves energy totals, then reboots
 - No authentication - should only be accessible on trusted networks
 - Device continues normal MQTT operation while configuration page is open
 - Configuration survives reboots and firmware updates
 
+### WiFi Configuration Page
+- Accessible at `http://<device-ip>/wifi`; lists nearby networks via a background scan (`/wifi-scan`)
+- New credentials are tried for 15 seconds; on failure the device returns to the previous network and reports it on the page
+- If neither network connects the device restarts, and WiFiManager opens its captive portal if the stored network is still unavailable
+
 ### Web-Based OTA Updates
-- Accessible at `http://<device-ip>/update` after WiFi connection
+- Accessible at `http://<device-ip>/firmware` after WiFi connection, framing ElegantOTA's `/update` page in the site layout
 - Modern, user-friendly interface for uploading new firmware
 - Drag-and-drop or file browser support for .bin files
 - Real-time upload progress indicator
-- Automatically disables watchdog timer during update to prevent timeouts
+- Feeds the watchdog timer as data arrives to prevent timeouts
 - Device automatically reboots after successful update
 - Works from any device with a web browser (computer, tablet, phone)
 - No additional software or IDE required for updates

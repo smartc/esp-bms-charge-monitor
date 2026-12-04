@@ -13,18 +13,9 @@
 
 #define WIFI_TIMEOUT  120000              // Attempt to connect to predefined AP's for this long
 #define OTA_PORT      8266                // Port number for OTA updates
-#define NODENAME      "BMS-BANK-01"      // Used as Network Name when connecting to wifi
+#define NODENAME      "BMS-BANK-02"      // Used as Network Name when connecting to wifi
+#define FIRMWARE_VERSION "5.0.1"       // Shown on the firmware update page
 
-/*
-// Define list of default Access Points here:
-char APS[][25] = {
-  "YOUR_SSID"
-};
-
-char PWS[][30] = {
-  "YOUR_WIFI_PASSWORD"
-};
-*/
 
 /*
  * **********************************************************************************************************
